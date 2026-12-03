@@ -9,9 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Jost:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="shared/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="shared/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="stylesheet" href="shared/style.css?v=2026-12-03a">
-<script src="shared/core.js?v=2026-12-03a"></script>
-<script>window.PAGE_VERSION = '2026-12-03a';</script>
+<link rel="stylesheet" href="shared/style.css?v=2026-12-03b">
+<script src="shared/core.js?v=2026-12-03b"></script>
+<script>window.PAGE_VERSION = '2026-12-03b';</script>
 <style>
 .wrap{max-width:1000px;margin:0 auto;padding:18px 20px 60px}
 .controls h1{font-size:32px;margin-bottom:4px}
@@ -130,6 +130,21 @@
   .cover .cover2 h3{break-after:avoid}.cover .cover2 .pre{break-inside:auto}
   .cover table{font-size:12px}.cover table td,.cover table th{padding:2px 6px}
 }
+.p1{display:flex;flex-direction:column}
+.subnotes.fill{flex:1 1 auto;display:flex;flex-direction:column;min-height:1in;margin-top:10px;padding:6px 12px 8px}
+.subnotes.fill .prompts{margin:0 0 2px}.subnotes.fill .signed{margin-top:4px}
+.subnotes.fill .ruled{flex:1 1 auto;min-height:.68in;background-image:linear-gradient(to bottom,transparent calc(100% - 1px),#8a939b calc(100% - 1px));background-size:100% .34in;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.p2 .seatimg{width:auto;max-width:100%;margin:4px auto 0}
+.rlist.c3{columns:3;column-gap:20px}.rlist.c2{columns:2}
+.p2 .rlist li{font-size:13px;padding:1px 0}
+.ptsrow td{height:42px}
+.helpers-p{margin:2px 0}
+@media screen{.p1 .subnotes.fill .ruled{min-height:2.4in}}
+@media print{
+  .p1{min-height:9.85in}
+  .p1 h3{margin-top:8px}
+  .p2 .seatimg{border:0}
+}
 </style>
 </head>
 <body>
@@ -144,14 +159,8 @@
       <div class="crow"><span class="lb">Classes to include</span><div class="classpick" id="classpick"></div></div>
       <label class="rv" id="ptsbox"><input type="checkbox" id="spoints"> Include table points in the sub plans</label>
       <details class="popts"><summary>Printing and notes from the sub</summary>
-        <label class="rv"><input type="checkbox" data-pr="newPage"> Start each class on a new page</label>
-        <label class="rv"><input type="checkbox" data-pr="chartPage"> Put each seating chart on its own page</label>
-        <label class="rv"><input type="checkbox" data-pr="roster"> Add a class list to each class (by last name, with a check-off box)</label>
-        <label class="rv"><input type="checkbox" data-pr="byCourse"> Print lesson instructions once per course (when sections share a course)</label>
-        <label class="rv"><input type="checkbox" data-pr="notesEach"> Add a lined notes box to each class</label>
+        <p class="hint" style="margin:4px 0 6px">Each class prints on two pages: the lesson, your notes, helpful students, and a notes box for the sub, then the seating chart and class list.</p>
         <label class="rv"><input type="checkbox" data-pr="notesEnd"> Add a full page for notes at the end</label>
-        <label class="rv">Lines in each class's notes box <input class="field num" type="number" min="3" max="30" data-pr="lines" style="width:70px"></label>
-        <p class="hint" style="margin:6px 0 0">For more control, use the <b>✂ Page break here</b> buttons between sections in the preview below.</p>
       </details>
       <div class="bar" style="margin-top:14px"><button class="btn primary" id="print">Print the packet</button><span class="muted small">Attached PDFs print separately; use their Open buttons below.</span></div>
     </div>
@@ -204,7 +213,6 @@
     const days = printDays(), keep = date, list0 = Suite.classes(); let html = '';
     days.forEach(d => { date = d; html += renderOne(); }); date = keep;
     const P0 = PR();
-    $('#packet').classList.toggle('flow', !P0.newPage);
     $('#packet').innerHTML = !list0.length ? '<div class="sheet"><p>Add your classes in <a href="settings.html">Classes & settings</a> first.</p></div>'
       : days.length ? html : `<div class="sheet"><p>${rangeDays().length ? 'Check at least one day above to print.' : 'There are no school days in those dates.'}</p></div>`;
     document.querySelectorAll('img[data-fid]').forEach(async img => { const u = await fileUrl(img.dataset.fid); if (u) img.src = u; });
@@ -250,50 +258,35 @@
           ${a.target ? `<div><span class="k">Learning target:</span> ${esc(a.target)}</div>` : ''}
           ${a.items && a.items.length ? `<ol>${a.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>` : ''}
           ${a.homework ? `<div><span class="k">Homework:</span> ${esc(a.homework)}</div>` : ''}</div>` : '';
-    // one instruction page per course (when that option is on and two or more of its sections are printing)
-    const groups = [], seen = new Set();
-    chosen.forEach(c => { if (seen.has(c.id)) return; const co = P0.byCourse ? Suite.courseOf(c.id) : null, members = co ? chosen.filter(x => (co.classIds || []).includes(x.id)) : [];
-      if (co && members.length > 1) { members.forEach(m => seen.add(m.id)); groups.push({ co, members }); } else { seen.add(c.id); groups.push({ members: [c] }); } });
-    const coursePage = g => {
-      const per = g.members.map(c => { const p = periodFor(c); return esc(c.name) + (p ? ` (${Suite.fmt12(p.start)} to ${Suite.fmt12(p.end)})` : ''); }).join(' · ');
-      const shared = g.members.find(c => !Suite.agendaIsOwn(date, c.id)) || g.members[0];
-      const items = []; g.members.forEach(c => matFor(c).forEach(m => { if (!items.some(x => x.id === m.id)) items.push(m); }));
-      return `<section class="sheet">
-        <h2>${esc(g.co.name)}</h2><div class="sub">${per} · ${esc(when)}${unitLine(g.members[0].id)}</div>
-        <p class="hint" style="margin:6px 0 0">These instructions are for every ${esc(g.co.name)} section. Each section's page follows with its seating chart and notes.</p>
-        ${planHtml(Suite.agendaFor(date, shared.id))}
-        ${brk('course:' + g.co.id + '|plan')}
-        ${items.length ? '<h3>Lesson materials</h3>' + matHtml(items.map(m => { const only = m.classes && !g.members.every(c => m.classes.includes(c.id)) ? g.members.filter(c => m.classes.includes(c.id)).map(c => c.name).join(', ') : ''; return only ? Object.assign({}, m, { title: (m.title || (m.file || {}).name || (m.kind === 'link' ? 'Link' : 'Note')) + ` (${only} only)` }) : m; })) + brk('course:' + g.co.id + '|mats') : ''}
-      </section>`;
-    };
-    const classPage = (c, inCourse) => {
-      const lay = Suite.roomLayout(c.tables), p = periodFor(c), a = Suite.agendaFor(date, c.id), cp = caps[c.id] || {};
-      const tables = c.tables.slice().sort((x, y) => lay.at[x.id].row - lay.at[y.id].row || lay.at[x.id].col - lay.at[y.id].col);
+    // every class prints on two pages: 1) the lesson, notes, helpers, and a box for the sub; 2) the seating chart and class list
+    const listHtml = c => { const kids = c.students.slice().sort((x, y) => lastName(x.name).localeCompare(lastName(y.name)) || x.name.localeCompare(y.name));
+      if (!kids.length) return ''; const cols = kids.length > 16 ? 3 : 2;
+      return `<h3>Class list <span class="muted small">(check off who's here)</span></h3><ol class="rlist c${cols}">${kids.map(s => { const parts = s.name.trim().split(/\s+/); return `<li><span class="box"></span><span><b>${esc(lastName(s.name))}</b>${parts.length > 1 ? ', ' + esc(parts.slice(0, -1).join(' ')) : ''}</span></li>`; }).join('')}</ol>`; };
+    const classPage = c => {
+      const p = periodFor(c), a = Suite.agendaFor(date, c.id), co = Suite.courseOf(c.id), ownPlan = co && Suite.agendaIsOwn(date, c.id);
+      const room = c.tables.length && c.students.length ? Suite.drawSeatingChart(c, { title: '', width: 3000, height: 2050, margin: 40 }).toDataURL('image/png') : '';
       const unassigned = c.students.filter(s => !c.tables.some(t => t.id === s.tableId));
-      const bySeat = (x, y) => (Number.isInteger(x.seat) ? x.seat : 99) - (Number.isInteger(y.seat) ? y.seat : 99) || x.name.localeCompare(y.name);
-      const room = c.tables.length ? `<img class="seatimg" alt="Seating chart for ${esc(c.name)}" src="${Suite.drawSeatingChart(c, { title: '', width: 3000, height: 2050, margin: 40 }).toDataURL('image/png')}">` : '';
       const helpers = (S0.helpers[c.id] || []).map(id => c.students.find(s => s.id === id)).filter(Boolean);
-      const ownPlan = inCourse && Suite.agendaIsOwn(date, c.id);
-      return `<section class="sheet">
-        <h2>${esc(c.name)}</h2><div class="sub">${p ? Suite.fmt12(p.start) + ' to ' + Suite.fmt12(p.end) + ' · ' : ''}${esc(when)}${unitLine(c.id)}${inCourse ? ' · ' + esc(inCourse.name) + ': see the course page for the lesson' : ''}</div>
-        ${!inCourse || ownPlan ? planHtml(a) + brk(c.id + '|plan') : ''}${ownPlan ? '<p class="small muted">This section has its own plan today.</p>' : ''}
-        ${!inCourse && matFor(c).length ? '<h3>Lesson materials</h3>' + matHtml(matFor(c)) + brk(c.id + '|mats') : ''}
-        ${helpers.length ? `<h3>Students you can rely on</h3><p>${helpers.map(s => esc(s.name)).join(', ')}</p>` : ''}
-        ${block('Notes about this class', S0.classNotes[c.id])}
-        ${P0.chartPage ? '<div class="pbrk on forced"></div>' : brk(c.id + '|before-chart')}
-        <div class="keep"><h3>Seating chart · ${esc(c.name)}${p ? ` <span class="muted small">(${Suite.fmt12(p.start)} to ${Suite.fmt12(p.end)})</span>` : ''}</h3>
-        ${c.students.length ? room : '<p class="noroster">No roster entered for this class.</p>'}
-        ${unassigned.length ? `<p style="margin-top:8px"><span class="k">Not at a table:</span> ${unassigned.map(s => esc(s.name)).join(', ')}</p>` : ''}</div>
-        ${brk(c.id + '|chart')}
-        ${P0.roster ? rosterHtml(c) + brk(c.id + '|roster') : ''}
-        ${usesPoints() && c.tables.some(t => t.open) ? `<h3>Points given today</h3>
-        <table><thead><tr>${c.tables.filter(t => t.open).map(t => `<th>${esc(t.name)}</th>`).join('')}</tr></thead>
-          <tbody><tr>${c.tables.filter(t => t.open).map(() => '<td style="height:54px"></td>').join('')}</tr></tbody></table>${brk(c.id + '|points')}` : ''}
-        ${P0.notesEach ? notesBox('Notes for your teacher · ' + esc(c.name), P0.lines, 'How did class go? Who was absent or late? Who was helpful, and is there anything I should know?') : ''}
+      const mats = matFor(c), rows = Math.ceil(c.students.length / (c.students.length > 16 ? 3 : 2));
+      const chartMax = Math.max(3.2, Math.min(6.2, 9.1 - (c.students.length ? 0.45 + rows * 0.24 : 0) - (unassigned.length ? 0.3 : 0)));
+      const head = `<h2>${esc(c.name)}</h2><div class="sub">${p ? Suite.fmt12(p.start) + ' to ' + Suite.fmt12(p.end) + ' · ' : ''}${esc(when)}${unitLine(c.id)}${co ? ' · ' + esc(co.name) : ''}</div>`;
+      const pts = usesPoints() && c.tables.some(t => t.open) ? `<h3>Points given today</h3><table class="ptsrow"><thead><tr>${c.tables.filter(t => t.open).map(t => `<th>${esc(t.name)}</th>`).join('')}</tr></thead><tbody><tr>${c.tables.filter(t => t.open).map(() => '<td></td>').join('')}</tr></tbody></table>` : '';
+      return `<section class="sheet p1">${head}
+        ${planHtml(a) || '<h3>Today\'s plan</h3><p class="muted">No plan was entered for this class today.</p>'}${ownPlan ? `<p class="small muted">This section has its own plan today (different from the rest of ${esc(co.name)}).</p>` : ''}
+        ${mats.length ? '<h3>Materials and notes for today</h3>' + matHtml(mats) : ''}
+        ${block('About this class', S0.classNotes[c.id])}
+        ${helpers.length ? `<h3>Students you can rely on</h3><p class="helpers-p">${helpers.map(s => esc(s.name)).join(', ')}</p>` : ''}
+        ${pts}
+        <div class="subnotes fill"><h3>Notes for your teacher</h3><p class="prompts">How did class go? Who was absent or late? Who was helpful, and is there anything I should know?</p><div class="ruled"></div><p class="signed">Substitute's name: <span></span></p></div>
+      </section>
+      <section class="sheet p2"><h2>${esc(c.name)} <span class="muted small" style="font-size:15px">${p ? Suite.fmt12(p.start) + ' to ' + Suite.fmt12(p.end) : ''}</span></h2>
+        <h3>Seating chart</h3>${room ? `<img class="seatimg" alt="Seating chart for ${esc(c.name)}" src="${room}" style="max-height:${chartMax.toFixed(2)}in">` : `<p class="noroster">${c.students.length ? 'No tables are set up for this class.' : 'No roster entered for this class.'}</p>`}
+        ${unassigned.length ? `<p style="margin-top:6px"><span class="k">Not at a table:</span> ${unassigned.map(s => esc(s.name)).join(', ')}</p>` : ''}
+        ${listHtml(c)}
       </section>`;
     };
-    const pages = groups.map(g => g.co ? coursePage(g) + g.members.map(c => classPage(c, g.co)).join('') : classPage(g.members[0], null)).join('');
-    const endNotes = P0.notesEnd ? `<section class="sheet"><h2>Notes for your teacher</h2><div class="sub">${esc(when)}</div>${notesBox('How the day went', 21, 'Anything about the day: what got done, what didn\'t, who was absent, who was a big help, and anything I should follow up on.')}</section>` : '';
+    const pages = chosen.map(classPage).join('');
+    const endNotes = P0.notesEnd ? `<section class="sheet"><h2>Notes for your teacher</h2><div class="sub">${esc(when)}</div>${notesBox('How the day went', 22, 'Anything about the day: what got done, what didn\'t, who was absent, who was a big help, and anything I should follow up on.')}</section>` : '';
     return overview + pages + endNotes;
   }
 
