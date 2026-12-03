@@ -9,9 +9,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Limelight&family=Jost:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="shared/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="shared/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="stylesheet" href="shared/style.css?v=2026-11-19c">
-<script src="shared/core.js?v=2026-11-19c"></script>
-<script>window.PAGE_VERSION = '2026-11-19c';</script>
+<link rel="stylesheet" href="shared/style.css?v=2026-12-03a">
+<script src="shared/core.js?v=2026-12-03a"></script>
+<script>window.PAGE_VERSION = '2026-12-03a';</script>
 <style>
 .wrap{max-width:1000px;margin:0 auto;padding:18px 20px 60px}
 .controls h1{font-size:32px;margin-bottom:4px}
@@ -170,6 +170,10 @@
   const S0 = Object.assign({ notes: '', rules: '', emergency: '', where: '', skip: [], helpers: {}, classNotes: {}, materials: {}, points: true, print: {}, breaks: {} }, Suite.get('sub', {}));
   const PR = () => Object.assign({ newPage: true, chartPage: false, notesEach: true, notesEnd: false, lines: 8, roster: false, byCourse: true }, S0.print || {});
   ['helpers', 'classNotes', 'materials'].forEach(k => { S0[k] = S0[k] || {}; });
+  // keep S0 in step with what's saved (the Planner and Settings change the same data in other tabs)
+  function refresh(){ const fresh = Suite.get('sub', {}) || {}; Object.keys(S0).forEach(k => { if (!(k in fresh) && !['notes', 'rules', 'emergency', 'where', 'skip', 'helpers', 'classNotes', 'materials', 'points', 'print', 'breaks'].includes(k)) delete S0[k]; });
+    Object.assign(S0, { helpers: {}, classNotes: {}, materials: {}, print: {}, breaks: {} }, fresh); ['helpers', 'classNotes', 'materials'].forEach(k => { S0[k] = S0[k] || {}; }); }
+  ['pointerdown', 'keydown', 'click', 'change', 'input'].forEach(t => document.addEventListener(t, () => refresh(), true));
   let date = Suite.dateKey(new Date()), date2 = date;
   { const f = location.hash.match(/from=(\d{4}-\d{2}-\d{2})/), t = location.hash.match(/to=(\d{4}-\d{2}-\d{2})/); if (f) date = date2 = f[1]; if (t) date2 = t[1]; if (/out=1/.test(location.hash)) S0_onlyOut = true; }
   let picked = null;   // the days you've checked to print
@@ -187,7 +191,7 @@
       return `<label class="${picked.has(k) ? 'on' : ''}"><input type="checkbox" data-day="${k}"${picked.has(k) ? ' checked' : ''}> ${parseDate(k).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
         ${outs[k] ? '<span class="tag">Sub day</span>' : ''}<span class="muted">${n ? n + ' sub note' + (n === 1 ? '' : 's') : plan ? 'plan only' : 'nothing planned yet'}</span></label>`; }).join('') || '<span class="muted">No school days in these dates.</span>';
   }
-  const save = () => Suite.set('sub', S0);
+  const save = () => Suite.set('sub', S0);   // S0 was refreshed when this change began, so nothing from other tabs is lost
   const mats = () => (S0.materials[date] = S0.materials[date] || []);
   const urls = {};
 
@@ -409,7 +413,9 @@
     else if (a === 'mopen') { const u = await fileUrl(el.dataset.id); if (u) window.open(u, '_blank'); else Suite.toast("Couldn't find that file. It may have been removed."); }
   });
   $('#print').addEventListener('click', () => window.print());
-  window.addEventListener('suite:change', e => { if (e.detail && e.detail.external) { renderControls(); render(); } });
+  window.addEventListener('suite:change', e => { if (e.detail && e.detail.external) { refresh(); renderControls(); render(); } });
+  const reshow = () => { if (document.hidden) return; refresh(); renderControls(); render(); };
+  document.addEventListener('visibilitychange', reshow); window.addEventListener('focus', reshow);
   Suite.mountNav('sub');
   renderControls(); render();
 })();
